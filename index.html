@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Subdomain Takeover Notice</title>
+<style>
+  :root{
+    --bg:#05060a;
+    --neon:#00ff9d;
+    --neon2:#ff2b6d;
+    --dim:#7d8590;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{
+    height:100%;
+    background:var(--bg);
+    font-family:'Courier New', monospace;
+    overflow:hidden;
+  }
+  canvas#matrix{
+    position:fixed;inset:0;
+    z-index:0;
+    opacity:0.35;
+  }
+  .scanlines{
+    position:fixed;inset:0;
+    z-index:2;
+    pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.03) 0px,
+      rgba(255,255,255,0.03) 1px,
+      transparent 2px,
+      transparent 4px
+    );
+  }
+  .vignette{
+    position:fixed;inset:0;
+    z-index:3;
+    pointer-events:none;
+    box-shadow: inset 0 0 200px rgba(0,0,0,0.85);
+  }
+  .wrap{
+    position:relative;
+    z-index:5;
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:20px;
+  }
+  .badge{
+    letter-spacing:4px;
+    font-size:13px;
+    color:var(--neon2);
+    border:1px solid var(--neon2);
+    padding:6px 16px;
+    border-radius:20px;
+    margin-bottom:28px;
+    text-transform:uppercase;
+    box-shadow:0 0 15px rgba(255,43,109,0.5);
+    animation:pulseBadge 2s infinite;
+  }
+  @keyframes pulseBadge{
+    0%,100%{box-shadow:0 0 10px rgba(255,43,109,0.4);}
+    50%{box-shadow:0 0 25px rgba(255,43,109,0.9);}
+  }
+  h1{
+    font-size:clamp(2.2rem, 7vw, 5.5rem);
+    color:#fff;
+    text-transform:uppercase;
+    letter-spacing:2px;
+    position:relative;
+    animation:glitch 3.5s infinite;
+    text-shadow:0 0 20px rgba(0,255,157,0.6);
+  }
+  h1 span{
+    display:block;
+    color:var(--neon);
+  }
+  @keyframes glitch{
+    0%,93%,100%{ text-shadow:0 0 20px rgba(0,255,157,0.6); transform:translate(0,0); }
+    94%{ transform:translate(-3px,1px); text-shadow:2px 0 var(--neon2), -2px 0 var(--neon); }
+    95%{ transform:translate(3px,-1px); text-shadow:-2px 0 var(--neon2), 2px 0 var(--neon); }
+    96%{ transform:translate(-2px,0); }
+    97%{ transform:translate(0,0); text-shadow:0 0 20px rgba(0,255,157,0.6); }
+  }
+  .subtitle{
+    margin-top:22px;
+    font-size:1.05rem;
+    color:var(--dim);
+    max-width:640px;
+    line-height:1.6;
+  }
+  .subtitle b{ color:#fff; }
+  .terminal{
+    margin-top:36px;
+    width:min(560px, 90vw);
+    background:rgba(10,12,16,0.85);
+    border:1px solid rgba(0,255,157,0.35);
+    border-radius:10px;
+    text-align:left;
+    box-shadow:0 0 30px rgba(0,255,157,0.15);
+    overflow:hidden;
+  }
+  .terminal .bar{
+    background:#111417;
+    padding:8px 12px;
+    display:flex;
+    gap:6px;
+    align-items:center;
+    border-bottom:1px solid rgba(0,255,157,0.2);
+  }
+  .terminal .dot{
+    width:10px;height:10px;border-radius:50%;
+  }
+  .dot.r{background:#ff5f56;}
+  .dot.y{background:#ffbd2e;}
+  .dot.g{background:#27c93f;}
+  .terminal .body{
+    padding:16px 18px;
+    font-size:0.9rem;
+    line-height:1.7;
+    color:var(--neon);
+    white-space:pre-wrap;
+  }
+  .terminal .body .prompt{ color:var(--dim); }
+  .terminal .body .cursor{
+    display:inline-block;
+    width:8px;height:16px;
+    background:var(--neon);
+    vertical-align:middle;
+    animation:blink 1s infinite;
+    margin-left:2px;
+  }
+  @keyframes blink{50%{opacity:0;}}
+  .footer{
+    margin-top:30px;
+    font-size:0.8rem;
+    color:var(--dim);
+    letter-spacing:1px;
+  }
+  .footer a{ color:var(--neon); text-decoration:none; }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<div class="wrap">
+  <div class="badge">⚠ Unclaimed DNS Record Detected</div>
+  <h1>Subdomain Takeover<span>By Tarek Monoar</span></h1>
+  <p class="subtitle">
+    This subdomain was pointing to a decommissioned / unclaimed service and has been
+    <b>successfully claimed</b> as a proof-of-concept. No data was accessed or modified —
+    this page exists purely to demonstrate the misconfiguration so it can be fixed.
+  </p>
+
+  <div class="terminal">
+    <div class="bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+    </div>
+    <div class="body" id="termBody"></div>
+  </div>
+
+  <div class="footer">
+    Report responsibly · Fix your CNAME · <a href="#">Contact: Tarek Monoar</a>
+  </div>
+</div>
+
+<script>
+// Matrix rain background
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight;}
+resize(); addEventListener('resize', resize);
+const chars = "01ABCDEFTAREKMONOAR#$%&";
+let fontSize = 16;
+let columns, drops;
+function setup(){
+  columns = Math.floor(canvas.width / fontSize);
+  drops = new Array(columns).fill(1);
+}
+setup();
+function draw(){
+  ctx.fillStyle = 'rgba(5,6,10,0.08)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#00ff9d';
+  ctx.font = fontSize + 'px monospace';
+  for(let i=0;i<drops.length;i++){
+    const text = chars[Math.floor(Math.random()*chars.length)];
+    ctx.fillText(text, i*fontSize, drops[i]*fontSize);
+    if(drops[i]*fontSize > canvas.height && Math.random() > 0.975){
+      drops[i] = 0;
+    }
+    drops[i]++;
+  }
+}
+setInterval(draw, 40);
+
+// Typewriter terminal effect
+const lines = [
+  "$ whois target-subdomain.example.com",
+  "> CNAME points to unclaimed cloud resource",
+  "$ dig +short target-subdomain.example.com",
+  "> resolving... unclaimed endpoint found",
+  "$ claim_resource --confirm",
+  "> Ownership acquired.",
+  "> Status: TAKEOVER SUCCESSFUL",
+  "> Claimed by: Tarek Monoar",
+  "$ echo 'Please rotate/remove this DNS record.'"
+];
+const body = document.getElementById('termBody');
+let li = 0, ci = 0;
+function typeLine(){
+  if(li >= lines.length){
+    body.innerHTML += '<span class="cursor"></span>';
+    return;
+  }
+  const line = lines[li];
+  const prefix = line.startsWith('$') ? '' : '';
+  if(ci === 0){
+    body.innerHTML += '<div class="lineRow"><span class="prompt"></span><span class="typed"></span></div>';
+  }
+  const rows = body.querySelectorAll('.typed');
+  const current = rows[rows.length-1];
+  if(ci <= line.length){
+    current.textContent = line.slice(0, ci);
+    ci++;
+    setTimeout(typeLine, 22);
+  } else {
+    ci = 0; li++;
+    setTimeout(typeLine, 220);
+  }
+}
+typeLine();
+</script>
+
+</body>
+</html>
